@@ -1,0 +1,12 @@
+{
+  "name": "pnl-reconciliation-app",
+  "version": "1.0.0",
+  "description": "PnL Simulation & Reconciliation Web App",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

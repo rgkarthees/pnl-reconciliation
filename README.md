@@ -1,27 +1,17 @@
-# PnL Reconciliation Pipeline
+# PnL Simulation & Reconciliation App
 
-Automated PnL snapshot fetcher, residual gap exporter, dual-identity reconciler, and Slack/email alerter.
+## Deploy Free on Render
+1. Upload these files to a GitHub repository.
+2. Go to [render.com](https://render.com) → **New +** → **Web Service** → select your repo.
+3. Set:
+   - **Build Command:** `npm install`
+   - **Start Command:** `npm start`
+   - **Instance Type:** `Free`
+4. Click **Deploy Web Service**.
 
-## Setup
-
+## Run Locally
 ```bash
-cp .env.example .env
-chmod 600 .env
-# Edit .env with your API_URL, DEFAULT_OUTLET_ID, and optional SLACK_WEBHOOK_URL / ALERT_EMAIL
+npm install
+npm start
 ```
-
-## Usage
-
-```bash
-./run_pnl_reconciliation.sh --dry-run            # Safe test run in temp dir (alerts suppressed)
-./run_pnl_reconciliation.sh                      # Live run for today
-./run_pnl_reconciliation.sh 2026-12-15           # Backfill for a specific date
-```
-
-## Production Deployment (Linux / GCP)
-
-```bash
-sudo cp deploy/pnl-api.service deploy/pnl-reconciliation.service deploy/pnl-reconciliation.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now pnl-api pnl-reconciliation.timer
-```
+Then open `http://localhost:3003` in your browser.
