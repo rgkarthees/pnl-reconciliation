@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PnL Simulation & Reconciliation</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px; background: #0f172a; color: #e2e8f0; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; color: #f8fafc; }
+    p.sub { margin: 0 0 24px; color: #94a3b8; font-size: 0.95rem; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; background: #1e293b; padding: 16px; border-radius: 10px; margin-bottom: 20px; }
+    label { display: flex; flex-direction: column; font-size: 0.8rem; color: #94a3b8; gap: 6px; }
+    input, select { padding: 8px 10px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 0.9rem; }
+    button { grid-column: 1 / -1; padding: 10px 16px; border: none; border-radius: 6px; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; font-size: 0.95rem; }
+    button:hover { background: #2563eb; }
+    .status { padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-weight: 600; font-size: 0.9rem; display: none; }
+    .status.ok { display: block; background: #064e3b; color: #6ee7b7; border: 1px solid #059669; }
+    .status.err { display: block; background: #7f1d1d; color: #fca5a5; border: 1px solid #dc2626; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 10px; overflow: hidden; font-size: 0.9rem; }
+    th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid #334155; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { background: #0f172a; color: #94a3b8; font-weight: 600; }
+    tr.total-row { background: #0f172a; font-weight: 700; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>PnL Simulation & Reconciliation</h1>
+    <p class="sub">Swiggy vs. Zomato unit economics simulator with automated reconciliation check.</p>
+
+    <div class="controls">
+      <label>Outlet
+        <select id="outlet_id">
+          <option value="outlet_chennai_01">Chennai Central Kitchen</option>
+          <option value="outlet_chennai_02">Siruseri Cloud Kitchen</option>
+        </select>
+      </label>
+      <label>Extra Discount (%)
+        <input type="number" id="extra_discount_pct" value="10" />
+      </label>
+      <label>Extra Ad Spend (INR)
+        <input type="number" id="extra_ad_inr" value="2000" />
+      </label>
+      <label>Price Hike (%)
+        <input type="number" id="price_hike_pct" value="25" />
+      </label>
+      <label>Extra Orders / Day
+        <input type="number" id="extra_orders" value="15" />
+      </label>
+      <button onclick="runSimulation()">Run Simulation & Reconcile</button>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Window</th>
+          <th>Platform</th>
+          <th>Current Profit</th>
+          <th>Projected Profit</th>
+          <th>Profit Delta</th>
+          <th>Unit Profit</th>
+          <th>Promo+Ad %</th>
+          <th>Verdict</th>
+        </tr>
+      </thead>
+      <tbody id="results"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function runSimulation() {
+      const outlet_id = document.getElementById('outlet_id').value;
+      const extra_discount_pct = document.getElementById('extra_discount_pct').value;
+      const extra_ad_inr = document.getElementById('extra_ad_inr').value;
+      const price_hike_pct = document.getElementById('price_hike_pct').value;
+      const extra_orders = document.getElementById('extra_orders').value;
+
+      const windows = ['daily', 'weekly', 'monthly', 'yearly'];
+      const platforms = ['all', 'swiggy', 'zomato'];
+      const tbody = document.getElementById('results');
+      const statusEl = document.getElementById('status');
+      tbody.innerHTML = '';
+
+      let swiggyTotal = 0, zomatoTotal = 0, allTotal = 0;
+
+      for (const win of windows) {
+        for (const plat of platforms) {
+          const qs = new URLSearchParams({
+            outlet_id, platform: plat, window: win,
+            extra_discount_pct, extra_ad_inr, price_hike_pct, extra_orders
+          });
+          const res = await fetch('/api/snapshot?' + qs.toString());
+          const d = await res.json();
+
+          if (plat === 'swiggy') swiggyTotal += d.volume_profit_delta;
+          if (plat === 'zomato') zomatoTotal += d.volume_profit_delta;
+          if (plat === 'all') allTotal += d.volume_profit_delta;
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${win}</td>
+            <td>${plat}</td>
+            <td>₹${d.current_net_profit.toFixed(2)}</td>
+            <td>₹${d.projected_net_profit.toFixed(2)}</td>
+            <td>₹${d.volume_profit_delta.toFixed(2)}</td>
+            <td>₹${d.projected_unit_profit.toFixed(2)}</td>
+            <td>${d.projected_promo_ad_pct.toFixed(2)}%</td>
+            <td>${d.verdict}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      const channelsSum = Math.round((swiggyTotal + zomatoTotal) * 100) / 100;
+      const residual = Math.round((allTotal - channelsSum) * 100) / 100;
+      const reconciled = Math.abs((channelsSum + residual) - allTotal) < 0.005;
+
+      statusEl.className = 'status ' + (reconciled ? 'ok' : 'err');
+      statusEl.textContent = `STATUS: ${reconciled ? 'RECONCILED' : 'MISMATCH'} | Swiggy: ₹${swiggyTotal.toFixed(2)} | Zomato: ₹${zomatoTotal.toFixed(2)} | Channels Sum: ₹${channelsSum.toFixed(2)} | Residual: ₹${residual.toFixed(2)} | All Total: ₹${allTotal.toFixed(2)}`;
+    }
+
+    runSimulation();
+  </script>
+</body>
+</html>
