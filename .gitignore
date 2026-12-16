@@ -1,0 +1,5 @@
+.env
+reports/
+*.csv
+*.log
+.DS_Store
